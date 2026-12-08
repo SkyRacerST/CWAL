@@ -54,6 +54,20 @@
                 </div>
             </div>
         {% endif %}
+        <div class="logs-panel">
+            <h3>Системный лог:</h3>
+            <div class="log-window">
+                {% if error %}
+                    <p class="log-error">[ERROR] {{ error }}</p>
+                {% elif result %}
+                    <p class="log-success">[INFO] Граф успешно обработан.</p>
+                    <p class="log-info">[INFO] Алгоритм: {{ algo }}</p>
+                    <p class="log-info">[INFO] Старт: {{ start_vertex }}</p>
+                {% else %}
+                    <p class="log-info">[INFO] Ожидание ввода данных...</p>
+                {% endif %}
+            </div>
+        </div>
     </div>
 
     {% if result %}

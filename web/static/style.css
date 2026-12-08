@@ -76,3 +76,21 @@ th { background-color: #f2f2f2; }
     border-radius: 5px;
     background-color: #fafafa;
 }
+.logs-panel {
+    margin-top: 30px;
+}
+.log-window {
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    font-family: 'Consolas', 'Courier New', monospace;
+    padding: 15px;
+    border-radius: 5px;
+    min-height: 80px;
+}
+.log-window p {
+    margin: 5px 0;
+    font-size: 14px;
+}
+.log-error { color: #f44747; }   /* Красный */
+.log-success { color: #6a9955; } /* Зеленый */
+.log-info { color: #569cd6; }    /* Синий */

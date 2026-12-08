@@ -16,6 +16,9 @@ from core.parser import parse_graph
 from core.algorithms import DijkstraSolver, BellmanFordSolver
 from core.exceptions import GraphError
 
+from PySide6.QtGui import QAction
+from core.logger import log_to_csv
+
 # --- Настройка логирования ---
 logging.basicConfig(
     level=logging.INFO,
@@ -79,6 +82,22 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Кратчайшие пути в графе (Курсовая работа)")
+
+        menubar = self.menuBar()
+        file_menu = menubar.addMenu("Файл")
+
+        # Действие: Выход
+        exit_action = QAction("Выход", self)
+        exit_action.setShortcut("Ctrl+Q")
+        exit_action.triggered.connect(self.close)
+        file_menu.addAction(exit_action)
+
+        # Действие: Справка
+        help_menu = menubar.addMenu("Справка")
+        about_action = QAction("О программе", self)
+        about_action.triggered.connect(self.show_about)
+        help_menu.addAction(about_action)
+        # ---------------------
         self.resize(1000, 700)
         logging.info("Приложение запущено.")
 
@@ -167,17 +186,30 @@ class MainWindow(QMainWindow):
         self.start_input.setText("A")
         self.log("Загружен тестовый пример.")
 
+    def show_about(self):
+        from PySide6.QtWidgets import QMessageBox
+        QMessageBox.about(
+            self, 
+            "О программе", 
+            "Программа для поиска кратчайших путей в графе.\n\n"
+            "Курсовая работа по дисциплине «Теория алгоритмов».\n\n"
+            "Реализованные алгоритмы:\n"
+            "- Алгоритм Дейкстры\n"
+            "- Алгоритм Беллмана-Форда\n\n"
+            "Визуализация: NetworkX, Matplotlib.\n"
+            "Интерфейс: PySide6."
+        )
+
     def run(self):
         edges_text = self.edges_input.text().strip()
         start_vertex = self.start_input.text().strip()
         algo_name = self.algo_box.currentText()
 
         # 1. Валидация на пустоту
-        if not edges_text:
-            self.log("Ошибка: Поле 'Рёбра' пустое.", True)
-            return
-        if not start_vertex:
-            self.log("Ошибка: Поле 'Старт' пустое.", True)
+        if not edges_text or not start_vertex:
+            err_msg = "Ошибка: Заполните все поля."
+            self.log(err_msg, True)
+            log_to_csv("Desktop", edges_text, start_vertex, algo_name, err_msg, True)
             return
 
         self.log(f"Запуск алгоритма: {algo_name}")
@@ -185,12 +217,12 @@ class MainWindow(QMainWindow):
         # 2. Парсинг графа
         try:
             graph = parse_graph(edges_text)
+            if start_vertex not in graph.adj:
+                raise GraphError(f"Вершины '{start_vertex}' нет в графе.")
         except GraphError as e:
-            self.log(f"Ошибка ввода: {e}", True)
-            return
-
-        if start_vertex not in graph.adj:
-            self.log(f"Ошибка: Вершины '{start_vertex}' нет в графе.", True)
+            err_msg = f"Ошибка ввода: {e}"
+            self.log(err_msg, True)
+            log_to_csv("Desktop", edges_text, start_vertex, algo_name, err_msg, True)
             return
 
         # 3. Запуск алгоритма
@@ -198,20 +230,28 @@ class MainWindow(QMainWindow):
         
         try:
             dist, prev = solver.solve(graph, start_vertex)
-            self.log("Расчет успешно завершен.")
         except GraphError as e:
-            self.log(f"Ошибка алгоритма: {e}", True)
-            self.table.setRowCount(0) # Очищаем таблицу при ошибке
-            self.visualizer.draw(graph, start_vertex, {}) # Рисуем граф без путей
+            err_msg = f"Ошибка алгоритма: {e}"
+            self.log(err_msg, True)
+            self.table.setRowCount(0)
+            self.visualizer.draw(graph, start_vertex, {})
+            log_to_csv("Desktop", edges_text, start_vertex, algo_name, err_msg, True)
             return
+
+        self.log("Расчет успешно завершен.")
 
         # 4. Вывод в таблицу
         self.table.setRowCount(0)
+        result_str_for_csv = []
         for i, (v, d) in enumerate(dist.items()):
             self.table.insertRow(i)
             self.table.setItem(i, 0, QTableWidgetItem(v))
             dist_str = "∞ (недостижима)" if d == float('inf') else str(d)
             self.table.setItem(i, 1, QTableWidgetItem(dist_str))
+            result_str_for_csv.append(f"{v}:{dist_str}")
+
+        # Записываем успешный результат в CSV
+        log_to_csv("Desktop", edges_text, start_vertex, algo_name, ", ".join(result_str_for_csv), False)
 
         # 5. Визуализация
         self.visualizer.draw(graph, start_vertex, prev)
