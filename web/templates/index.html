@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Кратчайшие пути в графе</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <!-- Подключаем Vis.js для графа -->
+    <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Поиск кратчайших путей</h1>
+        
+        <form method="POST" class="input-form">
+            <label>Рёбра графа (формат: A-B-4, B-C-2):</label>
+            <input type="text" name="edges" value="{{ edges_text }}" placeholder="A-B-4, A-C-2, B-C-5" required>
+
+            <div class="row">
+                <div>
+                    <label>Стартовая вершина:</label>
+                    <input type="text" name="start" value="{{ start_vertex }}" placeholder="A" required>
+                </div>
+                <div>
+                    <label>Алгоритм:</label>
+                    <select name="algo">
+                        <option value="dijkstra" {% if algo == 'dijkstra' %}selected{% endif %}>Дейкстра</option>
+                        <option value="bellman" {% if algo == 'bellman' %}selected{% endif %}>Беллман-Форд</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button type="submit">Выполнить</button>
+        </form>
+
+        {% if error %}
+            <div class="error">{{ error }}</div>
+        {% endif %}
+
+        {% if result %}
+            <div class="results-layout">
+                <div class="table-container">
+                    <h3>Результаты:</h3>
+                    <table>
+                        <tr><th>Вершина</th><th>Расстояние</th></tr>
+                        {% for row in result %}
+                            <tr><td>{{ row.vertex }}</td><td>{{ row.distance }}</td></tr>
+                        {% endfor %}
+                    </table>
+                </div>
+                
+                <div class="graph-container">
+                    <h3>Визуализация:</h3>
+                    <div id="network"></div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if result %}
+    <script type="text/javascript">
+        // Получаем данные из Flask
+        const graphData = JSON.parse('{{ graph_json | safe }}');
+        const shortestPaths = JSON.parse('{{ shortest_paths_json | safe }}');
+        const startVertex = '{{ start_vertex }}';
+
+        // Красим стартовую вершину в зеленый
+        graphData.nodes.forEach(node => {
+            if (node.id === startVertex) node.color = '#90EE90';
+        });
+
+        // Красим ребра кратчайшего пути в красный
+        const redEdges = shortestPaths.map(p => ({
+            from: p.from, 
+            to: p.to, 
+            color: 'red', 
+            width: 3, 
+            arrows: 'to'
+        }));
+
+        const edges = new vis.DataSet(graphData.edges.concat(redEdges));
+        const nodes = new vis.DataSet(graphData.nodes);
+
+        const container = document.getElementById('network');
+        const data = { nodes: nodes, edges: edges };
+        const options = { physics: true, layout: { hierarchical: false } };
+        
+        new vis.Network(container, data, options);
+    </script>
+    {% endif %}
+</body>
+</html>
